@@ -1,0 +1,15 @@
+node_modules/
+target/
+dist/
+build/
+.gradle/
+.idea/
+.vscode/
+*.log
+.env
+.env.local
+~$*
+.expo/
+android/app/build/
+ios/Pods/
+crm-tests/e2e/browsers/

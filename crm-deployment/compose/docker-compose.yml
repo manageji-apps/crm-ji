@@ -1,0 +1,42 @@
+# NOT YET EXERCISED: Docker is not installed on the development machine, so this file has not been run.
+# It documents the target deployment profiles of the SRS (4.3). Essential = app + postgres. Standard adds rabbitmq, keycloak, minio.
+# Usage:  docker compose --env-file .env --profile standard up -d      (copy .env.example to .env first)
+name: crm-ji
+services:
+  postgres:
+    image: postgres:18
+    environment: { POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: ["pgdata:/var/lib/postgresql/data", "../../crm-database/scripts/00_bootstrap.sql:/docker-entrypoint-initdb.d/00_bootstrap.sql:ro"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 20 }
+  backend:
+    build: { context: ../.., dockerfile: crm-deployment/docker/Dockerfile.backend }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      CRM_DB_URL: jdbc:postgresql://postgres:5432/crm
+      CRM_JWT_SECRET: "${CRM_JWT_SECRET}"
+      CRM_CORS_ORIGINS: "${CRM_CORS_ORIGINS}"
+    ports: ["8095:8095"]
+    volumes: ["objects:/data/objects"]
+  rabbitmq:
+    profiles: [standard, advanced, intelligence]
+    image: rabbitmq:4-management
+    environment: { RABBITMQ_DEFAULT_USER: crm, RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD}" }
+    ports: ["15672:15672"]
+  keycloak:
+    profiles: [standard, advanced, intelligence]
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev
+    environment: { KC_BOOTSTRAP_ADMIN_USERNAME: admin, KC_BOOTSTRAP_ADMIN_PASSWORD: "${KEYCLOAK_ADMIN_PASSWORD}" }
+    ports: ["8180:8080"]
+  minio:
+    profiles: [standard, advanced, intelligence]
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment: { MINIO_ROOT_USER: crm, MINIO_ROOT_PASSWORD: "${MINIO_PASSWORD}" }
+    volumes: ["miniodata:/data"]
+    ports: ["9001:9001"]
+  opensearch:
+    profiles: [advanced, intelligence]
+    image: opensearchproject/opensearch:2
+    environment: { discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true" }
+volumes: { pgdata: {}, objects: {}, miniodata: {} }

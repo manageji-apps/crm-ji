@@ -1,0 +1,20 @@
+-- V2: global permission catalogue. Roles are per tenant and created at provisioning time.
+INSERT INTO identity.permissions (code, module, description) VALUES
+ ('tenant.admin','organization','Manage organization, branches, departments and settings'),
+ ('user.read','identity','View users and roles'),
+ ('user.write','identity','Invite, edit, activate and deactivate users; manage roles'),
+ ('lead.read','leads','View own leads'),    ('lead.write','leads','Create, edit, qualify and convert own leads'),
+ ('lead.delete','leads','Delete leads'),    ('lead.all','leads','See and change every lead, assign leads'),
+ ('account.read','accounts','View own accounts'),    ('account.write','accounts','Create and edit own accounts'),
+ ('account.delete','accounts','Delete accounts'),    ('account.all','accounts','See and change every account'),
+ ('contact.read','contacts','View own contacts'),    ('contact.write','contacts','Create and edit own contacts'),
+ ('contact.delete','contacts','Delete contacts'),    ('contact.all','contacts','See and change every contact'),
+ ('opportunity.read','opportunities','View own opportunities'),    ('opportunity.write','opportunities','Create, edit and move own opportunities'),
+ ('opportunity.delete','opportunities','Delete opportunities'),    ('opportunity.all','opportunities','See and change every opportunity'),
+ ('pipeline.write','opportunities','Configure pipelines and stages'),
+ ('activity.read','activities','View own activities'),    ('activity.write','activities','Create and edit own activities and tasks'),
+ ('activity.delete','activities','Delete activities'),    ('activity.all','activities','See and change every activity'),
+ ('document.read','documents','View and download permitted documents'),    ('document.write','documents','Upload documents'),
+ ('document.all','documents','See restricted documents of other users'),
+ ('audit.read','audit','View the audit trail'),
+ ('report.read','analytics','View dashboards and reports');

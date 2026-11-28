@@ -1,0 +1,15 @@
+# Multi-stage build for the backend. Build context: the CRM-Ji root.
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY crm-database ./crm-database
+COPY crm-backend ./crm-backend
+RUN cd crm-backend && mvn -q -B -DskipTests package
+
+FROM eclipse-temurin:21-jre
+RUN useradd -r -u 10001 crm && mkdir -p /data/objects && chown crm /data/objects
+USER crm
+COPY --from=build /src/crm-backend/target/crm-backend-0.1.0.jar /app/crm-backend.jar
+ENV CRM_STORAGE_ROOT=/data/objects
+EXPOSE 8095
+HEALTHCHECK CMD wget -qO- http://localhost:8095/actuator/health | grep -q UP || exit 1
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/crm-backend.jar"]

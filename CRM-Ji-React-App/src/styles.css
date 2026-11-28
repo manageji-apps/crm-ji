@@ -1,0 +1,15 @@
+body { margin: 0; background: #f5f7fa; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 14px 16px; color: #fff; font-weight: 600; font-size: 18px; }
+.brand img { width: 28px; height: 28px; border-radius: 6px; }
+.page-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+.page-head h2 { margin: 0; }
+.row-overdue td { background: #fff1f0 !important; }
+.kanban { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
+.kanban-col { background: #eef1f6; border-radius: 8px; min-width: 260px; width: 260px; padding: 8px; flex: none; }
+.kanban-col.over { outline: 2px dashed #1f6feb; }
+.kanban-card { background: #fff; border-radius: 6px; padding: 10px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.08); cursor: grab; }
+.kanban-card:hover { box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#0b2a5b,#1f6feb); padding: 16px; }
+.auth-card { width: 460px; max-width: 100%; }
+.auth-logo { text-align: center; margin-bottom: 12px; }
+.auth-logo img { width: 56px; border-radius: 12px; }

@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/crm_test
+  flyway:
+    url: jdbc:postgresql://localhost:5432/crm_test
+crm:
+  outbox.enabled: false
+  sla.enabled: false
+  storage.root: ./target/test-objects
