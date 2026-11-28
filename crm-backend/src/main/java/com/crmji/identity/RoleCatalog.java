@@ -28,7 +28,10 @@ public final class RoleCatalog {
         "product.read", "product.write", "product.delete", "quote.read", "quote.write", "quote.delete", "quote.all", "quote.approve", "approval.configure",
         "ticket.read", "ticket.write", "ticket.delete", "ticket.all", "support.configure",
         "campaign.read", "campaign.write", "campaign.delete", "campaign.send",
-        "ai.use", "ai.admin", "knowledge.read", "knowledge.write", "knowledge.delete", "knowledge.approve");
+        "ai.use", "ai.admin", "knowledge.read", "knowledge.write", "knowledge.delete", "knowledge.approve",
+        "order.read", "order.write", "order.all", "contract.read", "contract.write", "contract.all", "target.read", "target.write", "territory.read", "territory.write",
+        "partner.read", "partner.write", "subscription.read", "subscription.write", "subscription.all", "calendar.read", "calendar.write", "calendar.all",
+        "visit.read", "visit.write", "visit.all", "chat.use", "chat.admin", "automation.read", "automation.write", "template.read", "template.write", "report.write", "customfield.write");
 
     public static final Map<String, RoleDef> DEFAULTS = new LinkedHashMap<>();
     static {
@@ -57,6 +60,21 @@ public final class RoleCatalog {
             join(res("lead", "read", "all"), res("account", "read", "all"), res("contact", "read", "all"),
                  res("opportunity", "read", "all"), res("activity", "read", "all"), res("document", "read"),
                  List.of("report.read"), res("product", "read"), res("quote", "read", "all"), res("ticket", "read", "all"), res("campaign", "read"), List.of("ai.use", "knowledge.read")));
+    }
+    /** Enterprise-module permissions per default role (V9); ADMIN already receives ALL. Mirrors the grants in V9__enterprise_modules.sql. */
+    private static final Map<String, List<String>> V9 = Map.of(
+        "SALES_MANAGER", List.of("order.read", "order.write", "order.all", "contract.read", "contract.write", "contract.all", "target.read", "target.write", "territory.read", "territory.write",
+            "partner.read", "partner.write", "subscription.read", "subscription.write", "subscription.all", "calendar.read", "calendar.write", "calendar.all",
+            "visit.read", "visit.write", "visit.all", "chat.use", "automation.read", "template.read", "template.write", "report.write"),
+        "SALES_EXEC", List.of("order.read", "order.write", "contract.read", "contract.write", "target.read", "territory.read", "partner.read", "subscription.read", "subscription.write",
+            "calendar.read", "calendar.write", "visit.read", "visit.write", "chat.use", "template.read"),
+        "MARKETING", List.of("territory.read", "calendar.read", "calendar.write", "chat.use", "template.read", "template.write"),
+        "SUPPORT_AGENT", List.of("calendar.read", "calendar.write", "chat.use", "template.read"),
+        "SUPPORT_MANAGER", List.of("calendar.read", "calendar.write", "calendar.all", "chat.use", "template.read", "template.write", "automation.read"),
+        "ANALYST", List.of("order.read", "order.all", "contract.read", "contract.all", "target.read", "territory.read", "partner.read", "subscription.read", "subscription.all",
+            "calendar.read", "visit.read", "visit.all", "chat.use", "template.read", "report.write"));
+    static {
+        V9.forEach((code, extra) -> { RoleDef d = DEFAULTS.get(code); DEFAULTS.put(code, new RoleDef(d.code(), d.name(), d.description(), join(d.permissions(), extra))); });
     }
     private static void add(String code, String name, String desc, List<String> perms) { DEFAULTS.put(code, new RoleDef(code, name, desc, perms)); }
 }

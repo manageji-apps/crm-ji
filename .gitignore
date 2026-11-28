@@ -13,3 +13,5 @@ build/
 android/app/build/
 ios/Pods/
 crm-tests/e2e/browsers/
+vite.out
+vite.err

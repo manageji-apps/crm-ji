@@ -35,6 +35,8 @@ public class CrudService {
     private final OutboxService outbox;
 
     public CrudService(JdbcClient jdbc, AuditService audit, OutboxService outbox) { this.jdbc = jdbc; this.audit = audit; this.outbox = outbox; }
+    private CustomFieldValidator customFields;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) void setCustomFields(CustomFieldValidator v) { this.customFields = v; }
 
     // ------------------------------------------------------------------ read
     @Transactional(readOnly = true)
@@ -113,6 +115,7 @@ public class CrudService {
             else if (!owner.equals(p.userId()) && !p.has(d.perm("all"))) throw ApiException.forbidden("You may only assign records to yourself");
         }
         v.putAll(d.fixedValues);
+        if (customFields != null) customFields.validate(d, v, false);
         d.hook.beforeCreate(v);
         for (Field f : d.fields) if (f.required && v.get(f.col) == null) errs.add(Map.of("field", f.api, "message", "is required"));
         if (!errs.isEmpty()) throw new ApiException(422, "VALIDATION_FAILED", "Validation failed", errs);
@@ -156,6 +159,7 @@ public class CrudService {
             if (!Objects.equals(owner, p.userId()) && !p.has(d.perm("all"))) throw ApiException.forbidden("You may only assign records to yourself");
             if (owner == null) throw ApiException.invalid(Rows.camel(d.ownerCol), "cannot be empty");
         }
+        if (customFields != null) customFields.validate(d, ch, true);
         d.hook.beforeUpdate(existing, ch);
         ch.entrySet().removeIf(e -> Objects.equals(norm(existing.get(e.getKey())), norm(e.getValue())));
         if (ch.isEmpty()) return clean(fetch(d, id, false, true));
@@ -243,7 +247,7 @@ public class CrudService {
                     return l;
                 }
                 case JSON -> {
-                    if (!(v instanceof Map<?, ?>)) throw ApiException.invalid(f.api, "must be an object");
+                    if (!(v instanceof Map<?, ?> || v instanceof Collection<?>)) throw ApiException.invalid(f.api, "must be an object or a list");
                     return v;
                 }
             }

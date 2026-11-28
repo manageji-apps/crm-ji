@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Dropdown, Layout, Menu, Result, Select, Spin, Typography } from 'antd';
-import { ApartmentOutlined, AuditOutlined, BankOutlined, CheckSquareOutlined, ContactsOutlined, DashboardOutlined, FileOutlined, FunnelPlotOutlined, CustomerServiceOutlined, FileTextOutlined, NotificationOutlined, RobotOutlined, SafetyCertificateOutlined, ShoppingOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
+import { BarChartOutlined, CalendarOutlined, CarOutlined, CommentOutlined, EnvironmentOutlined, FileDoneOutlined, FileProtectOutlined, ProfileOutlined, RetweetOutlined, ThunderboltOutlined, ToolOutlined, ShareAltOutlined, ApartmentOutlined, AuditOutlined, BankOutlined, CheckSquareOutlined, ContactsOutlined, DashboardOutlined, FileOutlined, FunnelPlotOutlined, CustomerServiceOutlined, FileTextOutlined, NotificationOutlined, RobotOutlined, SafetyCertificateOutlined, ShoppingOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { api, useAuth } from './api';
 import Login from './pages/Login';
@@ -19,6 +19,8 @@ import Assistant from './pages/Assistant';
 import PublicForm from './pages/PublicForm';
 import Users from './pages/Users';
 import Settings, { Audit } from './pages/SettingsAudit';
+import { Automation, CalendarPage, Contracts, CustomFields, Orders, Partners, Subscriptions, Targets, Templates, Territories, Visits } from './pages/Enterprise';
+import { Chat, Executive, NotificationBell, Reports } from './pages/Collab';
 
 const NAV: { key: string; label: string; icon: ReactNode; perm?: string }[] = [
   { key: '/', label: 'Dashboard', icon: <DashboardOutlined />, perm: 'report.read' },
@@ -27,10 +29,24 @@ const NAV: { key: string; label: string; icon: ReactNode; perm?: string }[] = [
   { key: '/contacts', label: 'Contacts', icon: <ContactsOutlined />, perm: 'contact.read' },
   { key: '/opportunities', label: 'Opportunities', icon: <ApartmentOutlined />, perm: 'opportunity.read' },
   { key: '/quotations', label: 'Quotations', icon: <FileTextOutlined />, perm: 'quote.read' },
+  { key: '/orders', label: 'Sales orders', icon: <FileDoneOutlined />, perm: 'order.read' },
+  { key: '/contracts', label: 'Contracts', icon: <FileProtectOutlined />, perm: 'contract.read' },
+  { key: '/subscriptions', label: 'Subscriptions', icon: <RetweetOutlined />, perm: 'subscription.read' },
+  { key: '/partners', label: 'Partners', icon: <ShareAltOutlined />, perm: 'partner.read' },
+  { key: '/territories', label: 'Territories', icon: <EnvironmentOutlined />, perm: 'territory.read' },
+  { key: '/targets', label: 'Sales targets', icon: <BarChartOutlined />, perm: 'target.read' },
   { key: '/approvals', label: 'Approvals', icon: <SafetyCertificateOutlined />, perm: 'quote.approve' },
   { key: '/products', label: 'Products', icon: <ShoppingOutlined />, perm: 'product.read' },
   { key: '/tickets', label: 'Support tickets', icon: <CustomerServiceOutlined />, perm: 'ticket.read' },
   { key: '/campaigns', label: 'Marketing', icon: <NotificationOutlined />, perm: 'campaign.read' },
+  { key: '/calendar', label: 'Calendar', icon: <CalendarOutlined />, perm: 'calendar.read' },
+  { key: '/visits', label: 'Field visits', icon: <CarOutlined />, perm: 'visit.read' },
+  { key: '/chat', label: 'Chat', icon: <CommentOutlined />, perm: 'chat.use' },
+  { key: '/reports', label: 'Reports', icon: <ProfileOutlined />, perm: 'report.read' },
+  { key: '/templates', label: 'Doc templates', icon: <FileTextOutlined />, perm: 'template.read' },
+  { key: '/automation', label: 'Automation', icon: <ThunderboltOutlined />, perm: 'automation.read' },
+  { key: '/custom-fields', label: 'Custom fields', icon: <ToolOutlined />, perm: 'customfield.write' },
+  { key: '/executive', label: 'Executive view', icon: <DashboardOutlined />, perm: 'report.read' },
   { key: '/assistant', label: 'AI assistant', icon: <RobotOutlined />, perm: 'ai.use' },
   { key: '/tasks', label: 'Tasks', icon: <CheckSquareOutlined />, perm: 'activity.read' },
   { key: '/documents', label: 'Documents', icon: <FileOutlined />, perm: 'document.read' },
@@ -43,8 +59,8 @@ function GlobalSearch() {
   const [q, setQ] = useState('');
   const nav = useNavigate();
   const { data, isFetching } = useQuery({ queryKey: ['search', q], enabled: q.trim().length >= 2, queryFn: () => api<Record<string, any[]>>(`/search?q=${encodeURIComponent(q.trim())}`) });
-  const label: Record<string, string> = { leads: 'Leads', accounts: 'Accounts', contacts: 'Contacts', opportunities: 'Opportunities', tickets: 'Tickets' };
-  const route: Record<string, string> = { leads: '/leads', accounts: '/accounts', contacts: '/contacts', opportunities: '/opportunities', tickets: '/tickets' };
+  const label: Record<string, string> = { leads: 'Leads', accounts: 'Accounts', contacts: 'Contacts', opportunities: 'Opportunities', tickets: 'Tickets', contracts: 'Contracts', orders: 'Sales orders', partners: 'Partners' };
+  const route: Record<string, string> = { leads: '/leads', accounts: '/accounts', contacts: '/contacts', opportunities: '/opportunities', tickets: '/tickets', contracts: '/contracts', orders: '/orders', partners: '/partners' };
   const options = Object.entries(data ?? {}).filter(([, v]) => v.length).map(([k, v]) => ({
     label: label[k], options: v.map((r: any) => ({ value: `${k}|${r.id}`, label: r.number ? `${r.number} · ${r.subject}` : r.name ?? `${r.firstName ?? ''} ${r.lastName}`.trim() })),
   }));
@@ -70,6 +86,7 @@ function Shell() {
       <Layout>
         <Layout.Header style={{ background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px' }}>
           <GlobalSearch />
+          <span><NotificationBell /></span>
           <Dropdown menu={{ items: [{ key: 'out', label: 'Sign out', onClick: signOut }] }}>
             <span style={{ cursor: 'pointer' }}><Avatar icon={<UserOutlined />} style={{ marginRight: 8 }} />{me?.name} <Typography.Text type="secondary">· {me?.tenant.name}</Typography.Text></span>
           </Dropdown>
@@ -110,6 +127,20 @@ export default function App() {
           <Route path="tickets" element={<Guard perm="ticket.read"><Tickets /></Guard>} />
           <Route path="assistant" element={<Guard perm="ai.use"><Assistant /></Guard>} />
           <Route path="campaigns" element={<Guard perm="campaign.read"><Campaigns /></Guard>} />
+          <Route path="orders" element={<Guard perm="order.read"><Orders /></Guard>} />
+          <Route path="contracts" element={<Guard perm="contract.read"><Contracts /></Guard>} />
+          <Route path="subscriptions" element={<Guard perm="subscription.read"><Subscriptions /></Guard>} />
+          <Route path="partners" element={<Guard perm="partner.read"><Partners /></Guard>} />
+          <Route path="territories" element={<Guard perm="territory.read"><Territories /></Guard>} />
+          <Route path="targets" element={<Guard perm="target.read"><Targets /></Guard>} />
+          <Route path="calendar" element={<Guard perm="calendar.read"><CalendarPage /></Guard>} />
+          <Route path="visits" element={<Guard perm="visit.read"><Visits /></Guard>} />
+          <Route path="chat" element={<Guard perm="chat.use"><Chat /></Guard>} />
+          <Route path="reports" element={<Guard perm="report.read"><Reports /></Guard>} />
+          <Route path="templates" element={<Guard perm="template.read"><Templates /></Guard>} />
+          <Route path="automation" element={<Guard perm="automation.read"><Automation /></Guard>} />
+          <Route path="custom-fields" element={<Guard perm="customfield.write"><CustomFields /></Guard>} />
+          <Route path="executive" element={<Guard perm="report.read"><Executive /></Guard>} />
           <Route path="tasks" element={<Guard perm="activity.read"><Tasks /></Guard>} />
           <Route path="documents" element={<Guard perm="document.read"><Documents /></Guard>} />
           <Route path="users" element={<Guard perm="user.read"><Users /></Guard>} />

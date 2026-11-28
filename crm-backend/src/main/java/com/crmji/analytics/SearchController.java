@@ -48,6 +48,15 @@ public class SearchController {
             SELECT id, number, subject, status, priority FROM support.tickets t
             WHERE (lower(number || ' ' || subject) LIKE :q ESCAPE '\\' OR lower(coalesce(requester_email,'')) LIKE :q ESCAPE '\\')
               AND (CAST(:all AS boolean) OR t.assignee_id = :me OR t.created_by = :me OR t.assignee_id IS NULL) ORDER BY updated_at DESC LIMIT :lim""", like, lim));
+        if (p.has("contract.read")) out.put("contracts", run(p, "contract.all", """
+            SELECT id, number, title, status, end_date FROM sales.contracts WHERE lower(number || ' ' || title) LIKE :q ESCAPE '\\'
+              AND (CAST(:all AS boolean) OR owner_id = :me) ORDER BY updated_at DESC LIMIT :lim""", like, lim));
+        if (p.has("order.read")) out.put("orders", run(p, "order.all", """
+            SELECT id, number, status, total, currency FROM sales.sales_orders WHERE lower(number) LIKE :q ESCAPE '\\'
+              AND (CAST(:all AS boolean) OR owner_id = :me) ORDER BY updated_at DESC LIMIT :lim""", like, lim));
+        if (p.has("partner.read")) out.put("partners", run(p, "partner.read", """
+            SELECT id, name, kind, status FROM sales.partners WHERE (lower(name) LIKE :q ESCAPE '\\' OR lower(coalesce(email,'')) LIKE :q ESCAPE '\\')
+              AND (CAST(:all AS boolean) OR true) ORDER BY updated_at DESC LIMIT :lim""", like, lim));
         return out;
     }
 

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { api, ApiError, Page, qs, useAuth } from '../api';
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'select' | 'switch' | 'tags' | 'owner' | 'ref';
+export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'select' | 'switch' | 'tags' | 'owner' | 'ref' | 'json';
 export interface FieldDef {
   name: string; label: string; type: FieldType; required?: boolean; options?: { value: string; label: string }[];
   ref?: { resource: string; label: (r: any) => string; initial?: (row: any) => string | undefined };
@@ -27,7 +27,7 @@ function toForm(fields: FieldDef[], row: any) {
   for (const f of fields) {
     const x = row?.[f.name];
     if (x === undefined || x === null) continue;
-    v[f.name] = f.type === 'date' || f.type === 'datetime' ? dayjs(x) : x;
+    v[f.name] = f.type === 'date' || f.type === 'datetime' ? dayjs(x) : f.type === 'json' ? JSON.stringify(x) : x;
   }
   return v;
 }
@@ -38,6 +38,7 @@ function toBody(fields: FieldDef[], v: Record<string, any>, editing: boolean, ro
     let x = v[f.name];
     if (x === undefined) { if (editing && f.type !== 'owner' && row?.[f.name] != null) x = null; else continue; }
     if (dayjs.isDayjs(x)) x = f.type === 'date' ? x.format('YYYY-MM-DD') : x.toISOString();
+    if (f.type === 'json' && typeof x === 'string' && x.trim()) { try { x = JSON.parse(x); } catch { throw new Error(`${f.label}: not valid JSON`); } }
     if (x === '' ) x = null;
     if (x === null && !editing) continue;
     b[f.name] = x;
@@ -65,6 +66,7 @@ export function useUsers() {
 
 function Input_(f: FieldDef, row: any, users: any[]) {
   switch (f.type) {
+    case 'json':
     case 'textarea': return <Input.TextArea rows={3} maxLength={f.max} />;
     case 'number': return <InputNumber style={{ width: '100%' }} min={0} />;
     case 'date': return <DatePicker style={{ width: '100%' }} />;

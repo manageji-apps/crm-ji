@@ -95,7 +95,7 @@ class EventsAndDocumentsTest extends ApiTestBase {
         runner.deliver(e);
         assertThat(get("/api/v1/tasks?leadId=" + lead, admin).body().path("total").asInt()).as("one follow-up task, not three").isEqualTo(1);
         assertThat(get("/api/v1/leads/" + lead + "/history", admin).body().path("assignments").size()).isEqualTo(1);
-        assertThat(owner.queryForObject("SELECT count(*) FROM integration.processed_events WHERE event_id = ?", Long.class, eventId)).isEqualTo(1L);
+        assertThat(owner.queryForObject("SELECT count(*) FROM integration.processed_events WHERE event_id = ? AND consumer <> 'automation-rules'", Long.class, eventId)).isEqualTo(1L);
         // the dispatcher publishing the same committed row later does not repeat the work either
         drain();
         assertThat(get("/api/v1/tasks?leadId=" + lead, admin).body().path("total").asInt()).isEqualTo(1);

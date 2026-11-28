@@ -2,6 +2,7 @@ package com.crmji.sales;
 
 import com.crmji.shared.EntityDef;
 import com.crmji.shared.Field;
+import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -27,7 +28,7 @@ public class SalesEntities {
     @Bean EntityDef leads(LeadHook hook) {
         return new EntityDef("leads", "sales.leads", "lead").events("lead").owner("owner_id").ownerOptional().hook(hook)
             .fields(text("name").req().max(200).search().sort(), text("company").max(200).search().sort().filter(), text("email").email().max(254).search(),
-                text("phone").max(40).search(), text("job_title").max(150), uuid("source_id").filter(), uuid("campaign_id").filter(), uuid("owner_id").filter(),
+                text("phone").max(40).search(), text("job_title").max(150), uuid("source_id").filter(), uuid("campaign_id").filter(), uuid("owner_id").filter(), uuid("territory_id").filter(),
                 text("status").sys().filter().sort(), text("rating").in("HOT", "WARM", "COLD").filter(), integer("score").sys().sort(),
                 decimal("estimated_value").sort(), text("currency").max(3), text("requirements").max(4000),
                 bool("consent_marketing"), ts("consent_at").sys(), text("disqualify_reason").sys(), uuid("duplicate_of").sys(),
@@ -38,12 +39,25 @@ public class SalesEntities {
             .filter("unassigned", "t.owner_id IS NULL").filter("duplicates", "t.duplicate_of IS NOT NULL");
     }
 
-    @Bean EntityDef accounts() {
+    @Bean EntityDef accounts(org.springframework.jdbc.core.simple.JdbcClient jdbc) {
         return new EntityDef("accounts", "sales.accounts", "account").events("account").owner("owner_id")
+            .hook(new EntityDef.Hook() {
+                /** Territory-based allocation (SRS 20): an account without a territory gets the first active territory whose cities or states list matches. */
+                @Override public void beforeCreate(Map<String, Object> v) {
+                    if (v.get("territory_id") != null) return;
+                    String city = (String) v.get("city"), state = (String) v.get("state");
+                    if (city == null && state == null) return;
+                    jdbc.sql("""
+                        SELECT id FROM sales.territories WHERE active AND ((CAST(:c AS text) IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(cities) x WHERE lower(x) = lower(CAST(:c AS text))))
+                          OR (CAST(:s AS text) IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(states) x WHERE lower(x) = lower(CAST(:s AS text)))))
+                        ORDER BY (CASE WHEN CAST(:c AS text) IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(cities) x WHERE lower(x) = lower(CAST(:c AS text))) THEN 0 ELSE 1 END), name LIMIT 1""")
+                        .param("c", city).param("s", state).query(java.util.UUID.class).optional().ifPresent(t -> v.put("territory_id", t));
+                }
+            })
             .fields(text("name").req().max(200).search().sort(), text("type").in("PROSPECT", "CUSTOMER", "PARTNER", "OTHER").filter(),
                 text("status").in("ACTIVE", "INACTIVE").filter(), text("industry").max(100).filter().search(), text("website").max(200),
                 text("phone").max(40).search(), text("email").email().max(254).search(), integer("employees"), decimal("annual_revenue"),
-                uuid("parent_account_id").filter(), uuid("owner_id").filter(), integer("health_score"))
+                uuid("parent_account_id").filter(), uuid("owner_id").filter(), uuid("territory_id").filter(), integer("health_score"))
             .fields(address()).fields(tags("tags"), text("notes").max(4000), ts("last_activity_at").sys(), json("custom"))
             .extra(OWNER_NAME);
     }

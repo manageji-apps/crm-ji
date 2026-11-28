@@ -6,6 +6,7 @@ import '../data/sync_engine.dart';
 import 'account.dart';
 import 'conflicts.dart';
 import 'leads.dart';
+import 'more.dart';
 import 'tasks.dart';
 import 'tickets.dart';
 
@@ -51,6 +52,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (s.can('activity.read')) _Page('Tasks', Icons.checklist, const TasksScreen()),
       if (s.can('lead.read')) _Page('Leads', Icons.filter_alt_outlined, const LeadsScreen()),
       if (s.can('ticket.read')) _Page('Tickets', Icons.support_agent, const TicketsScreen()),
+      if (s.can('calendar.read') || s.can('visit.read') || s.can('chat.use')) _Page('More', Icons.apps, const MoreScreen()),
       _Page('Account', Icons.person_outline, const AccountScreen()),
     ];
     final index = _tab.clamp(0, pages.length - 1);
