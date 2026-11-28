@@ -6,4 +6,5 @@ spring:
 crm:
   outbox.enabled: false
   sla.enabled: false
+  webhooks: { enabled: false, allow-private: true }
   storage.root: ./target/test-objects

@@ -94,7 +94,7 @@ public abstract class ApiTestBase {
         if (s != null) b.header("Authorization", "Bearer " + s.token());
         return exec(b);
     }
-    private Resp exec(MockHttpServletRequestBuilder b) throws Exception {
+    protected Resp exec(MockHttpServletRequestBuilder b) throws Exception {
         MvcResult r = mvc.perform(b).andReturn();
         byte[] raw = r.getResponse().getContentAsByteArray();
         JsonNode body = null;

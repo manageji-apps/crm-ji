@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Dropdown, Layout, Menu, Result, Select, Spin, Typography } from 'antd';
-import { BarChartOutlined, CalendarOutlined, CarOutlined, CommentOutlined, EnvironmentOutlined, FileDoneOutlined, FileProtectOutlined, ProfileOutlined, RetweetOutlined, ThunderboltOutlined, ToolOutlined, ShareAltOutlined, ApartmentOutlined, AuditOutlined, BankOutlined, CheckSquareOutlined, ContactsOutlined, DashboardOutlined, FileOutlined, FunnelPlotOutlined, CustomerServiceOutlined, FileTextOutlined, NotificationOutlined, RobotOutlined, SafetyCertificateOutlined, ShoppingOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
+import { ApiOutlined, BarChartOutlined, CalendarOutlined, CarOutlined, CommentOutlined, EnvironmentOutlined, FileDoneOutlined, FileProtectOutlined, ProfileOutlined, RetweetOutlined, ThunderboltOutlined, ToolOutlined, ShareAltOutlined, ApartmentOutlined, AuditOutlined, BankOutlined, CheckSquareOutlined, ContactsOutlined, DashboardOutlined, FileOutlined, FunnelPlotOutlined, CustomerServiceOutlined, FileTextOutlined, NotificationOutlined, RobotOutlined, SafetyCertificateOutlined, ShoppingOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { api, useAuth } from './api';
 import Login from './pages/Login';
@@ -21,6 +21,10 @@ import Users from './pages/Users';
 import Settings, { Audit } from './pages/SettingsAudit';
 import { Automation, CalendarPage, Contracts, CustomFields, Orders, Partners, Subscriptions, Targets, Templates, Territories, Visits } from './pages/Enterprise';
 import { Chat, Executive, NotificationBell, Reports } from './pages/Collab';
+import Security from './pages/Security';
+import Integrations from './pages/Integrations';
+import Messages from './pages/Messages';
+import { portalRoutes } from './pages/Portal';
 
 const NAV: { key: string; label: string; icon: ReactNode; perm?: string }[] = [
   { key: '/', label: 'Dashboard', icon: <DashboardOutlined />, perm: 'report.read' },
@@ -41,6 +45,8 @@ const NAV: { key: string; label: string; icon: ReactNode; perm?: string }[] = [
   { key: '/campaigns', label: 'Marketing', icon: <NotificationOutlined />, perm: 'campaign.read' },
   { key: '/calendar', label: 'Calendar', icon: <CalendarOutlined />, perm: 'calendar.read' },
   { key: '/visits', label: 'Field visits', icon: <CarOutlined />, perm: 'visit.read' },
+  { key: '/messages', label: 'Messages', icon: <CommentOutlined />, perm: 'channel.read' },
+  { key: '/integrations', label: 'Integrations', icon: <ApiOutlined />, perm: 'integration.manage' },
   { key: '/chat', label: 'Chat', icon: <CommentOutlined />, perm: 'chat.use' },
   { key: '/reports', label: 'Reports', icon: <ProfileOutlined />, perm: 'report.read' },
   { key: '/templates', label: 'Doc templates', icon: <FileTextOutlined />, perm: 'template.read' },
@@ -51,6 +57,7 @@ const NAV: { key: string; label: string; icon: ReactNode; perm?: string }[] = [
   { key: '/tasks', label: 'Tasks', icon: <CheckSquareOutlined />, perm: 'activity.read' },
   { key: '/documents', label: 'Documents', icon: <FileOutlined />, perm: 'document.read' },
   { key: '/users', label: 'Users & roles', icon: <TeamOutlined />, perm: 'user.read' },
+  { key: '/security', label: 'Security', icon: <SafetyCertificateOutlined /> },
   { key: '/settings', label: 'Settings', icon: <SettingOutlined /> },
   { key: '/audit', label: 'Audit trail', icon: <AuditOutlined />, perm: 'audit.read' },
 ];
@@ -114,7 +121,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/f/:key" element={<PublicForm />} />
-      {me ? (
+      {me && me.permissions.includes('portal.access') ? portalRoutes(Security) : me ? (
         <Route element={<Shell />}>
           <Route index element={<Home />} />
           <Route path="leads" element={<Guard perm="lead.read"><Leads /></Guard>} />
@@ -135,6 +142,9 @@ export default function App() {
           <Route path="targets" element={<Guard perm="target.read"><Targets /></Guard>} />
           <Route path="calendar" element={<Guard perm="calendar.read"><CalendarPage /></Guard>} />
           <Route path="visits" element={<Guard perm="visit.read"><Visits /></Guard>} />
+          <Route path="messages" element={<Guard perm="channel.read"><Messages /></Guard>} />
+          <Route path="integrations" element={<Guard perm="integration.manage"><Integrations /></Guard>} />
+          <Route path="security" element={<Security />} />
           <Route path="chat" element={<Guard perm="chat.use"><Chat /></Guard>} />
           <Route path="reports" element={<Guard perm="report.read"><Reports /></Guard>} />
           <Route path="templates" element={<Guard perm="template.read"><Templates /></Guard>} />

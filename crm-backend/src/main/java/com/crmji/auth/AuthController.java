@@ -24,6 +24,9 @@ public class AuthController {
     public record RegisterRequest(@NotBlank @Size(max = 150) String organizationName, @Size(max = 40) String slug,
                                   @NotBlank @Size(max = 150) String adminName, @NotBlank @Email String email, @NotBlank String password) {}
     public record LoginRequest(@NotBlank String email, @NotBlank String password) {}
+    public record MfaVerifyRequest(@NotBlank String challengeToken, @NotBlank String code) {}
+    public record MfaCodeRequest(String code) {}
+    public record MfaDisableRequest(String password, String code) {}
     public record RefreshRequest(@NotBlank String refreshToken) {}
     public record InviteAcceptRequest(@NotBlank String token, @NotBlank String password) {}
     public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank String newPassword) {}
@@ -31,13 +34,19 @@ public class AuthController {
     private final AuthService auth;
     private final JdbcClient jdbc;
     private final AuditService audit;
-    public AuthController(AuthService auth, JdbcClient jdbc, AuditService audit) { this.auth = auth; this.jdbc = jdbc; this.audit = audit; }
+    private final MfaService mfa;
+    public AuthController(AuthService auth, JdbcClient jdbc, AuditService audit, MfaService mfa) { this.auth = auth; this.jdbc = jdbc; this.audit = audit; this.mfa = mfa; }
 
     @PostMapping("/register-tenant")
     public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest r) {
         return ResponseEntity.status(201).body(auth.registerTenant(r.organizationName(), r.slug(), r.adminName(), r.email(), r.password()));
     }
     @PostMapping("/login") public Map<String, Object> login(@Valid @RequestBody LoginRequest r) { return auth.login(r.email(), r.password()); }
+    @PostMapping("/mfa/verify") public Map<String, Object> mfaVerify(@Valid @RequestBody MfaVerifyRequest r) { return auth.verifyMfa(r.challengeToken(), r.code()); }
+    @GetMapping("/mfa") public Map<String, Object> mfaStatus() { return mfa.status(); }
+    @PostMapping("/mfa/setup") public Map<String, Object> mfaSetup() { return mfa.setup(); }
+    @PostMapping("/mfa/enable") public Map<String, Object> mfaEnable(@RequestBody MfaCodeRequest r) { return mfa.enable(r.code()); }
+    @PostMapping("/mfa/disable") public ResponseEntity<Void> mfaDisable(@RequestBody MfaDisableRequest r) { mfa.disable(r.password(), r.code()); return ResponseEntity.noContent().build(); }
     @PostMapping("/refresh") public Map<String, Object> refresh(@Valid @RequestBody RefreshRequest r) { return auth.refresh(r.refreshToken()); }
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest r) { auth.logout(r.refreshToken()); return ResponseEntity.noContent().build(); }

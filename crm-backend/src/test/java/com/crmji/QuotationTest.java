@@ -328,7 +328,7 @@ class QuotationTest extends ApiTestBase {
         Resp q = quote(exec, opportunity(exec), List.of(line("Discounted", 1, 1000, 30)));
         submit(exec, q);
         post("/api/v1/quotations/" + q.id() + "/reject", mgr, Map.of("comment", "Too generous"));
-        for (int i = 0; i < 3; i++) { owner.update("UPDATE integration.outbox_events SET next_attempt_at = now() WHERE status = 'PENDING'"); dispatcher.dispatchOnce(); }
+        for (int i = 0; i < 40; i++) { owner.update("UPDATE integration.outbox_events SET next_attempt_at = now() WHERE status = 'PENDING'"); dispatcher.dispatchOnce(); }
         List<Map<String, Object>> tasks = owner.queryForList("SELECT subject, description, priority FROM sales.activities WHERE tenant_id = ? AND subject LIKE 'Revise quotation%'", admin.tenantId());
         assertThat(tasks).hasSize(1);
         assertThat(tasks.get(0).get("description").toString()).contains("Too generous");

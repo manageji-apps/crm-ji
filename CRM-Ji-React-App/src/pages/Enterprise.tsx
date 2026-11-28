@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { api } from '../api';
 import ResourcePage from '../components/ResourcePage';
 import { d, dt, money, opts, tag } from '../format';
+import { SignDialog, downloadFile } from '../components/Sign';
 
 const accountRef = { resource: 'accounts', label: (r: any) => r.name, initial: (r: any) => r?.accountName };
 const userCols = [{ key: 'ownerName', title: 'Owner' }];
@@ -27,6 +28,28 @@ function Step({ label, path, reload, ask, danger, body }: { label: string; path:
   );
 }
 
+function ContractSign({ id, reload }: { id: string; reload: () => void }) {
+  const { message } = App.useApp();
+  const [open, setOpen] = useState(false);
+  return (<>
+    <Button size="small" onClick={() => setOpen(true)}>Sign</Button>
+    <SignDialog open={open} title="Sign contract" path={`/contracts/${id}/sign`} onClose={() => setOpen(false)} onDone={() => { setOpen(false); message.success('Signed'); reload(); }} />
+  </>);
+}
+/** Signature evidence: who signed, when, and whether the contract still matches what was signed. */
+function Evidence({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useQuery({ queryKey: ['sigs', id], enabled: open, queryFn: () => api(`/contracts/${id}/signatures`) });
+  return (<>
+    <Button size="small" onClick={() => setOpen(true)}>Signatures</Button>
+    <Modal open={open} title="Signature evidence" footer={null} onCancel={() => setOpen(false)} width={640}>
+      <Table size="small" rowKey="id" pagination={false} dataSource={data?.signatures ?? []} columns={[
+        { title: 'Signer', dataIndex: 'signerName' }, { title: 'Type', dataIndex: 'signerKind' }, { title: 'When', dataIndex: 'signedAt', render: dt },
+        { title: 'From', dataIndex: 'sourceIp' }, { title: 'Unchanged since', dataIndex: 'matchesCurrentDocument', render: (v: boolean) => (v ? 'Yes' : 'NO - edited after signing') }]} />
+    </Modal>
+  </>);
+}
+
 export function Orders() {
   return (
     <ResourcePage resource="sales-orders" title="Sales orders" perm="order" noDelete
@@ -35,6 +58,7 @@ export function Orders() {
         <Space size={4}>
           {r.status === 'DRAFT' && <Step label="Confirm" path={`/sales-orders/${r.id}/confirm`} reload={reload} />}
           {r.status === 'CONFIRMED' && <Step label="Fulfil" path={`/sales-orders/${r.id}/fulfil`} reload={reload} />}
+          <Button size="small" onClick={() => downloadFile(`/sales-orders/${r.id}/pdf`, `${r.number}.pdf`)}>PDF</Button>
           {['DRAFT', 'CONFIRMED'].includes(r.status) && <Step label="Cancel" ask="reason" danger path={`/sales-orders/${r.id}/cancel`} reload={reload} />}
         </Space>)}
       fields={[
@@ -58,7 +82,9 @@ export function Contracts() {
           <Space size={4}>
             {r.status === 'DRAFT' && s('Submit', 'submit')}
             {r.status === 'IN_REVIEW' && <>{s('Approve', 'approve')}{s('Reject', 'reject', { danger: true })}</>}
-            {r.status === 'APPROVED' && s('Sign', 'sign', { ask: 'signedBy' })}
+            {r.status === 'APPROVED' && <ContractSign id={r.id} reload={reload} />}
+            <Button size="small" onClick={() => downloadFile(`/contracts/${r.id}/pdf`, `${r.number}.pdf`)}>PDF</Button>
+            {['SIGNED', 'ACTIVE'].includes(r.status) && <Evidence id={r.id} />}
             {r.status === 'SIGNED' && s('Activate', 'activate')}
             {['SIGNED', 'ACTIVE'].includes(r.status) && s('Terminate', 'terminate', { ask: 'reason', danger: true })}
             {['SIGNED', 'ACTIVE', 'EXPIRED'].includes(r.status) && s('Renew', 'renew')}
@@ -185,13 +211,26 @@ export function Visits() {
   );
 }
 
+function Subscribe() {
+  const { message } = App.useApp();
+  const [url, setUrl] = useState<string | null>(null);
+  return (<>
+    <Button onClick={async () => { try { const r = await api<{ path: string }>('/calendar/feed', { body: {} }); setUrl(`${location.origin}${r.path}`); } catch (e) { message.error((e as Error).message); } }}>Subscribe in Google / Outlook</Button>
+    <Modal open={!!url} title="Calendar subscription link" footer={null} onCancel={() => setUrl(null)}>
+      <p>Add this address as an <b>internet calendar</b> (Google Calendar: Other calendars, From URL; Outlook: Add calendar, Subscribe from web). It is read-only and shows your events from 2 weeks ago to about 12 weeks ahead.</p>
+      <Input.TextArea aria-label="feed url" readOnly rows={3} value={url ?? ''} onFocus={(e) => e.target.select()} />
+      <p style={{ marginTop: 8, color: '#a8071a' }}>Treat it like a password: anyone with the link can read your calendar. Creating a new link disables this one. It is shown only now.</p>
+    </Modal>
+  </>);
+}
+
 export function CalendarPage() {
   const [week, setWeek] = useState(0);
   const from = dayjs().startOf('week').add(week * 7, 'day'), to = from.add(14, 'day');
   const { data } = useQuery({ queryKey: ['calendar', week], staleTime: 0, queryFn: () => api<any[]>(`/calendar?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`) });
   return (
     <>
-      <Card title={`Calendar: ${from.format('DD MMM')} – ${to.subtract(1, 'day').format('DD MMM YYYY')}`} extra={<Space><Button onClick={() => setWeek(week - 1)}>Previous</Button><Button onClick={() => setWeek(0)}>Today</Button><Button onClick={() => setWeek(week + 1)}>Next</Button></Space>}>
+      <Card title={`Calendar: ${from.format('DD MMM')} – ${to.subtract(1, 'day').format('DD MMM YYYY')}`} extra={<Space><Subscribe /><Button onClick={() => setWeek(week - 1)}>Previous</Button><Button onClick={() => setWeek(0)}>Today</Button><Button onClick={() => setWeek(week + 1)}>Next</Button></Space>}>
         <Table size="small" rowKey={(r) => `${r.id}-${r.occurrence ?? 0}`} dataSource={data ?? []} pagination={false}
           columns={[{ title: 'When', dataIndex: 'startsAt', render: dt }, { title: 'Title', dataIndex: 'title' }, { title: 'Type', dataIndex: 'kind', render: tag }, { title: 'Where', render: (_, r: any) => r.location || r.meetingUrl },
             { title: 'Owner', dataIndex: 'ownerName' }, { title: 'Repeats', dataIndex: 'recurrence' }]} />

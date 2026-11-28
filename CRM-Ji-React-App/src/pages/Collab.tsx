@@ -3,6 +3,7 @@ import { App, Badge, Button, Card, Col, Empty, Form, Input, List, Modal, Popover
 import { BellOutlined, PushpinOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, useAuth } from '../api';
+import Chart from '../components/Chart';
 import ResourcePage from '../components/ResourcePage';
 import { d, dt, money, opts } from '../format';
 
@@ -88,6 +89,7 @@ export function Reports() {
   const { message } = App.useApp();
   const [def, setDef] = useState<any>({ module: 'leads', groupBy: 'status', metric: 'COUNT' });
   const [result, setResult] = useState<any>(null);
+  const [chart, setChart] = useState<'TABLE' | 'BAR' | 'LINE' | 'PIE'>('BAR');
   const run = async () => { try { setResult(await api('/reports/run', { body: def })); } catch (e) { message.error((e as Error).message); } };
   const groupFields: Record<string, string[]> = {
     leads: ['status', 'rating', 'sourceId', 'ownerId', 'createdAt', 'territoryId'], accounts: ['type', 'industry', 'city', 'ownerId', 'territoryId'], contacts: ['accountId', 'ownerId', 'optOut'],
@@ -105,10 +107,12 @@ export function Reports() {
             <Select aria-label="group by" style={{ width: 180 }} allowClear value={def.groupBy} onChange={(g) => setDef({ ...def, groupBy: g })} options={groupFields[def.module].map((k) => ({ value: k, label: `Group by ${k}` }))} />
             {['createdAt', 'expectedCloseDate', 'endDate', 'orderDate', 'renewalDate', 'plannedFor'].includes(def.groupBy) && <Select style={{ width: 120 }} value={def.bucket ?? 'month'} onChange={(b) => setDef({ ...def, bucket: b })} options={opts('day', 'week', 'month', 'quarter', 'year')} />}
             <Select aria-label="metric" style={{ width: 120 }} value={def.metric} onChange={(m) => setDef({ ...def, metric: m, field: m === 'COUNT' ? undefined : num[def.module] })} options={opts('COUNT', 'SUM', 'AVG', 'MIN', 'MAX')} />
+            <Select aria-label="chart" style={{ width: 110 }} value={chart} onChange={setChart} options={opts('TABLE', 'BAR', 'LINE', 'PIE')} />
             <Button type="primary" onClick={run}>Run</Button>
             <Button onClick={async () => { try { const b = await api<Blob>('/reports/export', { body: def }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `report-${def.module}.csv`; a.click(); } catch (e) { message.error((e as Error).message); } }}>Export CSV</Button>
           </Space>
           {result && <>
+            {chart !== 'TABLE' && <Chart kind={chart} title={`${result.metric} by ${def.groupBy ?? 'all'}`} data={(result.rows ?? []).map((r: any) => ({ label: String(r.key ?? '(none)'), value: Number(r.value) }))} />}
             <p>Scope: {result.scope === 'ALL' ? 'all records' : 'your own records'}</p>
             <Table size="small" rowKey={(r: any) => String(r.key)} pagination={false} dataSource={result.rows} columns={[{ title: 'Group', dataIndex: 'key', render: (v) => v ?? '(none)' },
               { title: result.metric, dataIndex: 'value', render: (v) => <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><div style={{ background: '#1677ff', height: 10, width: `${Math.round((Number(v) / max) * 160)}px` }} />{Number(v).toLocaleString()}</div> }]} />

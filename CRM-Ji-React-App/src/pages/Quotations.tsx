@@ -1,3 +1,4 @@
+import { downloadFile } from '../components/Sign';
 import { useState } from 'react';
 import { App, Alert, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Select, Space, Steps, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
@@ -51,6 +52,7 @@ export function QuoteDetail({ id, onClose, onEdit }: { id: string | null; onClos
     <Drawer destroyOnHidden open={!!id} width={760} onClose={onClose} title={data ? <Space>{data.number}{tag(data.status)}</Space> : 'Quotation'} loading={q.isLoading}
       extra={data && (
         <Space wrap>
+          <Button onClick={() => downloadFile(`/quotations/${data.id}/pdf`, `${data.number}.pdf`)}>PDF</Button>
           {mine && ['DRAFT', 'REJECTED'].includes(data.status) && <Button onClick={() => onEdit(data)}>Edit</Button>}
           {mine && ['DRAFT', 'REJECTED'].includes(data.status) && (
             <Button type="primary" onClick={() => modal.confirm({

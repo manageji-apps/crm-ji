@@ -54,7 +54,19 @@ class Session extends ChangeNotifier {
   Future<void> signIn(String url, String email, String password) async {
     final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
     final c = _client(clean);
-    await c.login(email.trim(), password);
+    await c.login(email.trim(), password);   // throws MfaRequired when a second step is needed
+    await _finishSignIn(clean, c);
+  }
+
+  /// Completes a sign-in that stopped at [MfaRequired].
+  Future<void> completeMfa(String url, String challenge, String code) async {
+    final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
+    final c = _client(clean);
+    await c.verifyMfa(challenge, code);
+    await _finishSignIn(clean, c);
+  }
+
+  Future<void> _finishSignIn(String clean, ApiClient c) async {
     final profile = Map<String, dynamic>.from(await c.get('/auth/me') as Map);
     baseUrl = clean;
     api = c;

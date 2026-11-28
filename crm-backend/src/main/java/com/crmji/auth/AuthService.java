@@ -43,9 +43,11 @@ public class AuthService {
     private final AuditService audit;
     private final TransactionTemplate tx;
     private final String dummyHash;
+    private final MfaService mfa;
 
     public AuthService(JdbcClient jdbc, PasswordEncoder encoder, JwtEncoder jwt, AuthProperties props,
-                       ProvisioningService provisioning, AuditService audit, TransactionTemplate tx) {
+                       ProvisioningService provisioning, AuditService audit, TransactionTemplate tx, MfaService mfa) {
+        this.mfa = mfa;
         this.jdbc = jdbc; this.encoder = encoder; this.jwt = jwt; this.props = props; this.provisioning = provisioning;
         this.audit = audit; this.tx = tx; this.dummyHash = encoder.encode("not-a-real-password");
     }
@@ -93,8 +95,36 @@ public class AuthService {
             throw invalid();
         }
         jdbc.sql("UPDATE idp.accounts SET failed_attempts = 0, locked_until = NULL, last_login_at = now() WHERE id = :id").param("id", id).update();
+        if (mfa.enabled(id)) {   // password was right, but a second factor is required before any token exists
+            String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(32));
+            jdbc.sql("DELETE FROM idp.mfa_challenges WHERE expires_at < now()").update();
+            jdbc.sql("INSERT INTO idp.mfa_challenges (token_hash, account_id, expires_at) VALUES (:h, :a, now() + interval '5 minutes')").param("h", sha256(challenge)).param("a", id).update();
+            audit.write(who[0], who[1], email, "LOGIN_MFA_REQUIRED", "user", who[1], "SUCCESS", null, null, null);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("mfaRequired", true); m.put("challengeToken", challenge); m.put("expiresIn", 300);
+            return m;
+        }
         audit.write(who[0], who[1], email, "LOGIN_SUCCESS", "user", who[1], "SUCCESS", null, null, null);
         return tokens(id);
+    }
+
+    /** Second step of a login: the challenge from {@link #login} plus an authenticator or recovery code. Five wrong codes destroy the challenge. */
+    public Map<String, Object> verifyMfa(String challenge, String code) {
+        String h = sha256(challenge == null ? "" : challenge);
+        List<Map<String, Object>> rows = jdbc.sql("SELECT * FROM idp.mfa_challenges WHERE token_hash = :h AND expires_at > now()").param("h", h).query().listOfRows();
+        if (rows.isEmpty()) throw new ApiException(401, "INVALID_CHALLENGE", "The sign-in has expired. Enter your password again.");
+        UUID account = (UUID) rows.get(0).get("account_id");
+        UUID[] who = membership(account);
+        if (!mfa.checkCode(account, code)) {
+            int attempts = jdbc.sql("UPDATE idp.mfa_challenges SET attempts = attempts + 1 WHERE token_hash = :h RETURNING attempts").param("h", h).query(Integer.class).single();
+            if (attempts >= 5) jdbc.sql("DELETE FROM idp.mfa_challenges WHERE token_hash = :h").param("h", h).update();
+            audit.write(who[0], who[1], null, "LOGIN_MFA_FAILED", "user", who[1], "DENIED", null, null, null);
+            throw new ApiException(401, "INVALID_CODE", "That code is not right");
+        }
+        jdbc.sql("DELETE FROM idp.mfa_challenges WHERE token_hash = :h").param("h", h).update();
+        jdbc.sql("UPDATE idp.accounts SET last_login_at = now() WHERE id = :id").param("id", account).update();
+        audit.write(who[0], who[1], null, "LOGIN_SUCCESS", "user", who[1], "SUCCESS", null, null, Map.of("mfa", true));
+        return tokens(account);
     }
 
     public Map<String, Object> refresh(String refreshToken) {
@@ -109,7 +139,9 @@ public class AuthService {
         }
         if (((java.sql.Timestamp) t.get("expires_at")).toInstant().isBefore(Instant.now())) throw new ApiException(401, "INVALID_REFRESH", "Refresh token expired");
         UUID[] who = membership(account);
-        if (who[1] == null || !"ACTIVE".equals(userStatus(who[1], who[0]))) throw new ApiException(401, "INVALID_REFRESH", "Account is not active");
+        boolean active = who[1] != null ? "ACTIVE".equals(userStatus(who[1], who[0]))
+            : jdbc.sql("SELECT count(*) FROM portal.resolve_subject(:s) WHERE status = 'ACTIVE' AND tenant_status = 'ACTIVE'").param("s", account).query(Integer.class).single() > 0;
+        if (!active) throw new ApiException(401, "INVALID_REFRESH", "Account is not active");
         jdbc.sql("UPDATE idp.refresh_tokens SET revoked = true WHERE id = :id").param("id", t.get("id")).update();
         return tokens(account);
     }
@@ -149,6 +181,10 @@ public class AuthService {
         UUID[] who = membership(id);
         jdbc.sql("UPDATE idp.accounts SET password_hash = :p, status = 'ACTIVE', invite_token_hash = NULL, invite_expires_at = NULL WHERE id = :id")
             .param("p", encoder.encode(password)).param("id", id).update();
+        if (who[1] == null) {   // not a CRM user: a customer-portal invitation
+            jdbc.sql("SELECT portal.activate(:s)").param("s", id).query().listOfRows();
+            return tokens(id);
+        }
         TenantContext.run(who[0], () -> jdbc.sql("UPDATE identity.users SET status = 'ACTIVE', updated_at = now() WHERE id = :u AND status = 'INVITED'").param("u", who[1]).update());
         audit.write(who[0], who[1], null, "INVITE_ACCEPTED", "user", who[1], "SUCCESS", null, null, null);
         return tokens(id);
@@ -173,7 +209,11 @@ public class AuthService {
     /** {tenantId, userId} or {null, null}. */
     private UUID[] membership(UUID subject) {
         List<Map<String, Object>> r = jdbc.sql("SELECT * FROM identity.resolve_subject(:s)").param("s", subject).query().listOfRows();
-        return r.isEmpty() ? new UUID[] {null, null} : new UUID[] {(UUID) r.get(0).get("tenant_id"), (UUID) r.get(0).get("user_id")};
+        if (r.isEmpty()) {   // a customer-portal account has a tenant but no CRM user
+            List<Map<String, Object>> pr = jdbc.sql("SELECT tenant_id FROM portal.resolve_subject(:s)").param("s", subject).query().listOfRows();
+            return new UUID[] {pr.isEmpty() ? null : (UUID) pr.get(0).get("tenant_id"), null};
+        }
+        return new UUID[] {(UUID) r.get(0).get("tenant_id"), (UUID) r.get(0).get("user_id")};
     }
     private String userStatus(UUID user, UUID tenant) {
         return TenantContext.call(tenant, () -> jdbc.sql("SELECT status FROM identity.users WHERE id = :u").param("u", user).query(String.class).optional().orElse("NONE"));

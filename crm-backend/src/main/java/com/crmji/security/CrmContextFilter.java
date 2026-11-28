@@ -38,7 +38,7 @@ public class CrmContextFilter extends OncePerRequestFilter {
         try {
             UUID subject = UUID.fromString(jwt.getToken().getSubject());
             List<Map<String, Object>> m = jdbc.sql("SELECT * FROM identity.resolve_subject(:s)").param("s", subject).query().listOfRows();
-            if (m.isEmpty()) { deny(res, 403, "NO_PROFILE", "No CRM profile for this identity"); return; }
+            if (m.isEmpty()) { portal(subject, jwt, req, res, chain); return; }
             Map<String, Object> row = m.get(0);
             if (!"ACTIVE".equals(row.get("status"))) { deny(res, 403, "USER_INACTIVE", "User is not active"); return; }
             if (!"ACTIVE".equals(row.get("tenant_status"))) { deny(res, 403, "TENANT_SUSPENDED", "Tenant is not active"); return; }
@@ -59,6 +59,21 @@ public class CrmContextFilter extends OncePerRequestFilter {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    /** A customer-portal identity: no CRM profile, one fixed permission, and only the portal and session endpoints. */
+    private void portal(UUID subject, JwtAuthenticationToken jwt, HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws IOException, ServletException {
+        List<Map<String, Object>> m = jdbc.sql("SELECT * FROM portal.resolve_subject(:s)").param("s", subject).query().listOfRows();
+        if (m.isEmpty()) { deny(res, 403, "NO_PROFILE", "No CRM profile for this identity"); return; }
+        Map<String, Object> row = m.get(0);
+        if (!"ACTIVE".equals(row.get("status")) || !"ACTIVE".equals(row.get("tenant_status"))) { deny(res, 403, "USER_INACTIVE", "This portal account is not active"); return; }
+        String path = req.getRequestURI();
+        if (!path.startsWith("/api/v1/portal/") && !path.startsWith("/api/v1/auth/")) { deny(res, 403, "FORBIDDEN", "Customer accounts can only use the portal"); return; }
+        UUID tenant = (UUID) row.get("tenant_id");
+        TenantContext.set(tenant);
+        CrmPrincipal p = new CrmPrincipal((UUID) row.get("portal_user_id"), tenant, subject, (String) row.get("email"), (String) row.get("full_name"), Set.of(CrmPrincipal.PORTAL));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p, jwt.getToken(), List.of(new SimpleGrantedAuthority(CrmPrincipal.PORTAL))));
+        chain.doFilter(req, res);
     }
 
     private void deny(HttpServletResponse res, int status, String code, String msg) throws IOException {

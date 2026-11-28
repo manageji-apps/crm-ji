@@ -82,7 +82,7 @@ class TicketTest extends ApiTestBase {
         Session admin = register("Auto Assign " + uniq());
         Session agent = addUser(admin, "Agent One", "SUPPORT_AGENT");
         UUID t1 = ticketId(agent, "NORMAL"), t2 = ticketId(agent, "NORMAL");
-        for (int i = 0; i < 3; i++) { owner.update("UPDATE integration.outbox_events SET next_attempt_at = now() WHERE status = 'PENDING'"); dispatcher.dispatchOnce(); }
+        for (int i = 0; i < 40; i++) { owner.update("UPDATE integration.outbox_events SET next_attempt_at = now() WHERE status = 'PENDING'"); dispatcher.dispatchOnce(); }
         Resp a = get("/api/v1/tickets/" + t1, agent), b = get("/api/v1/tickets/" + t2, agent);
         assertThat(a.text("status")).as("assignment opens the ticket").isEqualTo("OPEN");
         assertThat(a.body().path("assigneeId").isNull()).isFalse();

@@ -31,7 +31,8 @@ public final class RoleCatalog {
         "ai.use", "ai.admin", "knowledge.read", "knowledge.write", "knowledge.delete", "knowledge.approve",
         "order.read", "order.write", "order.all", "contract.read", "contract.write", "contract.all", "target.read", "target.write", "territory.read", "territory.write",
         "partner.read", "partner.write", "subscription.read", "subscription.write", "subscription.all", "calendar.read", "calendar.write", "calendar.all",
-        "visit.read", "visit.write", "visit.all", "chat.use", "chat.admin", "automation.read", "automation.write", "template.read", "template.write", "report.write", "customfield.write");
+        "visit.read", "visit.write", "visit.all", "chat.use", "chat.admin", "automation.read", "automation.write", "template.read", "template.write", "report.write", "customfield.write",
+        "integration.manage", "portal.manage", "channel.read", "channel.send");
 
     public static final Map<String, RoleDef> DEFAULTS = new LinkedHashMap<>();
     static {
@@ -73,6 +74,13 @@ public final class RoleCatalog {
         "SUPPORT_MANAGER", List.of("calendar.read", "calendar.write", "calendar.all", "chat.use", "template.read", "template.write", "automation.read"),
         "ANALYST", List.of("order.read", "order.all", "contract.read", "contract.all", "target.read", "territory.read", "partner.read", "subscription.read", "subscription.all",
             "calendar.read", "visit.read", "visit.all", "chat.use", "template.read", "report.write"));
+    /** V10 permissions per default role; mirrors V10__integrations_portal_security.sql. */
+    private static final Map<String, List<String>> V10 = Map.of(
+        "SALES_MANAGER", List.of("portal.manage", "channel.read", "channel.send"), "SALES_EXEC", List.of("channel.read", "channel.send"),
+        "SUPPORT_MANAGER", List.of("portal.manage", "channel.read", "channel.send"), "SUPPORT_AGENT", List.of("channel.read", "channel.send"));
+    static {
+        V10.forEach((code, extra) -> { RoleDef d = DEFAULTS.get(code); DEFAULTS.put(code, new RoleDef(d.code(), d.name(), d.description(), join(d.permissions(), extra))); });
+    }
     static {
         V9.forEach((code, extra) -> { RoleDef d = DEFAULTS.get(code); DEFAULTS.put(code, new RoleDef(d.code(), d.name(), d.description(), join(d.permissions(), extra))); });
     }

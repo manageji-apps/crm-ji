@@ -15,6 +15,12 @@ class ApiError implements Exception {
   String toString() => details.isEmpty ? message : '$message (${details.join('; ')})';
 }
 
+/// The password was right but a second factor is needed; carries the short-lived challenge.
+class MfaRequired implements Exception {
+  MfaRequired(this.challenge);
+  final String challenge;
+}
+
 /// No answer at all: no network, server down, timeout. Work stays queued on the device.
 class OfflineError implements Exception {
   OfflineError([this.message = 'No connection to the server']);
@@ -48,9 +54,16 @@ class ApiClient implements SyncApi {
   Future<bool> get hasSession async => (await kv.read('auth.refresh')) != null;
 
   Future<Map<String, dynamic>> login(String email, String password) async {
-    final r = await _send('POST', '/auth/login', body: {'email': email, 'password': password}, auth: false);
-    await _store(r as Map<String, dynamic>);
+    final r = await _send('POST', '/auth/login', body: {'email': email, 'password': password}, auth: false) as Map<String, dynamic>;
+    if (r['mfaRequired'] == true) throw MfaRequired(r['challengeToken'] as String);
+    await _store(r);
     return r;
+  }
+
+  /// Second step of a two-step sign-in: the challenge from [login] plus an authenticator or recovery code.
+  Future<void> verifyMfa(String challenge, String code) async {
+    final r = await _send('POST', '/auth/mfa/verify', body: {'challengeToken': challenge, 'code': code.trim()}, auth: false);
+    await _store(r as Map<String, dynamic>);
   }
 
   Future<void> _store(Map<String, dynamic> t) async {

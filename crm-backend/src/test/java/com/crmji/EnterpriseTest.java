@@ -17,7 +17,7 @@ class EnterpriseTest extends ApiTestBase {
     @Autowired OutboxDispatcher dispatcher;
 
     private Resp ok(Resp r) { assertThat(r.status()).as(r.body().toString()).isBetween(200, 201); return r; }
-    private void pump() { for (int i = 0; i < 3; i++) { owner.update("UPDATE integration.outbox_events SET next_attempt_at = now() WHERE status = 'PENDING'"); dispatcher.dispatchOnce(); } }
+    private void pump() { for (int i = 0; i < 40; i++) { owner.update("UPDATE integration.outbox_events SET next_attempt_at = now() WHERE status = 'PENDING'"); dispatcher.dispatchOnce(); } }
     private int version(Resp r) { return r.body().path("version").asInt(); }
 
     // ------------------------------------------------------------------ orders and contracts

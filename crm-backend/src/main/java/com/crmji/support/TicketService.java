@@ -430,6 +430,46 @@ public class TicketService {
         return m;
     }
 
+
+    // ------------------------------------------------------------------ customer portal (called with a portal principal, never with a CRM user)
+    /** A ticket raised by a customer in the portal. Unassigned, on the customer's own account and contact; the SLA clock starts like for any other ticket. */
+    @Transactional
+    public Map<String, Object> createFromPortal(UUID accountId, UUID contactId, String name, String email, String subject, String description, String priority) {
+        String s = text(subject, "subject", 300, true);
+        String pr = priority == null ? "NORMAL" : priority;
+        if (!PRIORITIES.contains(pr) || "URGENT".equals(pr)) throw ApiException.invalid("priority", "must be LOW, NORMAL or HIGH");
+        UUID id = UUID.randomUUID();
+        Instant created = inst(jdbc.sql("""
+            INSERT INTO support.tickets (id, tenant_id, number, subject, description, priority, channel, account_id, contact_id, requester_name, requester_email)
+            VALUES (:id, platform.current_tenant(), :num, :s, :d, :pr, 'PORTAL', :a, :c, :rn, :re) RETURNING created_at""")
+            .param("id", id).param("num", String.format("T-%d-%05d", LocalDate.now().getYear(), nextNumber())).param("s", s)
+            .param("d", text(description, "description", 8000, false)).param("pr", pr).param("a", accountId).param("c", contactId).param("rn", name).param("re", email)
+            .query(java.sql.Timestamp.class).single());
+        applySla(id, pr, created, 0, null);
+        history(id, null, "NEW", "Ticket created in the customer portal", null);
+        Map<String, Object> t = raw(id);
+        audit.record("ticket.created", "ticket", id, Map.of("channel", "PORTAL", "number", t.get("number")));
+        outbox.publish("ticket.created", "ticket", id, Map.of("id", id, "number", t.get("number"), "priority", pr));
+        return t;
+    }
+
+    /** A customer's reply: resumes the work if the ticket was waiting on them, exactly like an agent-recorded customer message. */
+    @Transactional
+    public void portalReply(UUID id, String body) {
+        Map<String, Object> t = jdbc.sql("SELECT t.*, " + NAMES + " FROM support.tickets t WHERE t.id = :id FOR UPDATE OF t").param("id", id).query().singleRow();
+        String status = (String) t.get("status");
+        if ("CLOSED".equals(status)) throw ApiException.conflict("TICKET_CLOSED", "This ticket is closed. Open a new ticket if you still need help.");
+        String text = text(body, "body", 8000, true);
+        jdbc.sql("INSERT INTO support.ticket_comments (tenant_id, ticket_id, body, internal, from_customer) VALUES (platform.current_tenant(), :t, :b, false, true)").param("t", id).param("b", text).update();
+        if (Set.of("PENDING_CUSTOMER", "RESOLVED").contains(status)) {
+            pauseOrResume(t, "OPEN", null);
+            jdbc.sql("UPDATE support.tickets SET status = 'OPEN', resolved_at = NULL WHERE id = :id").param("id", id).update();
+            history(id, status, "OPEN", "Customer replied in the portal", null);
+        }
+        jdbc.sql("UPDATE support.tickets SET version = version + 1, updated_at = now() WHERE id = :id").param("id", id).update();
+        audit.record("ticket.commented", "ticket", id, Map.of("fromCustomer", true, "channel", "PORTAL", "length", text.length()));
+    }
+
     // ------------------------------------------------------------------ helpers
     private Map<String, Object> raw(UUID id) { return jdbc.sql("SELECT t.*, " + NAMES + " FROM support.tickets t WHERE t.id = :id").param("id", id).query().singleRow(); }
 

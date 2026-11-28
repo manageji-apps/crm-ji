@@ -8,6 +8,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 /** The authenticated CRM user: identity from the validated token, tenant and permissions from server-side membership. */
 public record CrmPrincipal(UUID userId, UUID tenantId, UUID subject, String email, String name, Set<String> permissions) {
+    /** The single permission of a customer-portal identity; no CRM role ever contains it. */
+    public static final String PORTAL = "portal.access";
+    public boolean isPortal() { return permissions.contains(PORTAL); }
     public boolean has(String permission) { return permissions.contains(permission); }
 
     public static CrmPrincipal current() {

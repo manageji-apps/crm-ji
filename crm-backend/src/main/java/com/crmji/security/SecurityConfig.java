@@ -89,12 +89,13 @@ public class SecurityConfig {
             .cors(c -> c.configurationSource(corsSource()))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/api/v1/auth/register-tenant", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/accept-invite").permitAll()
+                .requestMatchers("/api/v1/auth/register-tenant", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/accept-invite", "/api/v1/auth/mfa/verify").permitAll()
                 .requestMatchers("/api/v1/public/**").permitAll()
                 .requestMatchers("/actuator/health/**", "/actuator/info", "/api/v1/openapi/**", "/api/v1/docs/**", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> {}).authenticationEntryPoint(entry).accessDeniedHandler(denied))
             .exceptionHandling(e -> e.authenticationEntryPoint(entry).accessDeniedHandler(denied))
+            .addFilterBefore(new com.crmji.integration.ApiKeyFilter(jdbc, om), BearerTokenAuthenticationFilter.class)
             .addFilterAfter(ctx, BearerTokenAuthenticationFilter.class);
         return http.build();
     }

@@ -33,9 +33,18 @@ public class EnterpriseService {
     private final AuditService audit;
     private final OutboxService outbox;
 
-    public EnterpriseService(JdbcClient jdbc, CrudService crud, EntityRegistry reg, AuditService audit, OutboxService outbox) {
-        this.jdbc = jdbc; this.crud = crud; this.reg = reg; this.audit = audit; this.outbox = outbox;
+    private final com.crmji.documents.SignatureService signatures;
+
+    public EnterpriseService(JdbcClient jdbc, CrudService crud, EntityRegistry reg, AuditService audit, OutboxService outbox, com.crmji.documents.SignatureService signatures) {
+        this.jdbc = jdbc; this.crud = crud; this.reg = reg; this.audit = audit; this.outbox = outbox; this.signatures = signatures;
     }
+
+    /** A record the caller may read (permission and owner scope applied), in API form. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> read(String resource, UUID id) { return crud.get(def(resource), id); }
+    /** The stored (snake_case) contract row, used for hashing what is signed. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> contractRow(UUID id) { CrmPrincipal.require().need("contract.read"); return crud.load(def("contracts"), id, false); }
 
     private EntityDef def(String r) { return reg.require(r); }
 
@@ -127,6 +136,8 @@ public class EnterpriseService {
                 state(c, "Contract", Set.of("APPROVED"));
                 String by = str(in, "signedBy");
                 if (by == null) throw ApiException.invalid("signedBy", "is required");
+                String image = com.crmji.documents.SignatureService.cleanImage(in.get("signatureImage"));
+                signatures.record("contract", id, by, str(in, "signerEmail"), "STAFF", p.userId(), image, com.crmji.documents.SignatureService.hash(com.crmji.documents.SignatureService.contractText(c)), str(in, "intent"));
                 change("sales.contracts", id, "status = 'SIGNED', signed_at = now(), signed_by = :by, signature_ref = :ref", m("by", by, "ref", str(in, "signatureRef")));
             }
             case "activate" -> {

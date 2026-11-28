@@ -22,6 +22,7 @@ class Harness {
   late final Session session;
   List<String> permissions = ['activity.read', 'activity.write', 'lead.read', 'ticket.read'];
   final requests = <String>[];
+  bool mfa = false;
 
   Future<http.Response> _handle(http.Request r) async {
     final path = r.url.path.replaceFirst('/api/v1', '');
@@ -30,7 +31,12 @@ class Harness {
     http.Response json(Object? body, [int status = 200]) => http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
     if (path == '/auth/login') {
       final b = jsonDecode(r.body) as Map;
+      if (mfa && b['password'] == 'Passw0rd!234') return json({'mfaRequired': true, 'challengeToken': 'ch1'});
       return b['password'] == 'Passw0rd!234' ? json({'accessToken': 'a1', 'refreshToken': 'r1'}) : json({'code': 'UNAUTHORIZED', 'message': 'Bad credentials'}, 401);
+    }
+    if (path == '/auth/mfa/verify') {
+      final b = jsonDecode(r.body) as Map;
+      return b['challengeToken'] == 'ch1' && b['code'] == '123456' ? json({'accessToken': 'a1', 'refreshToken': 'r1'}) : json({'code': 'INVALID_CODE', 'message': 'That code is not right'}, 401);
     }
     if (path == '/auth/logout') return http.Response('', 204);
     if (path == '/auth/me') return json({'userId': 'u1', 'name': 'Sam Seller', 'email': 'sam@x.test', 'permissions': permissions});
@@ -61,6 +67,23 @@ Future<void> signIn(WidgetTester tester, {String password = 'Passw0rd!234'}) asy
 }
 
 void main() {
+  testWidgets('a second factor is asked for after the password and a wrong code is refused', (tester) async {
+    final h = Harness()..mfa = true;
+    h.server.addTask('Prepare quote');
+    await pumpApp(tester, h);
+    await signIn(tester);
+    expect(find.byKey(const Key('mfa-code')), findsOneWidget);
+    expect(find.text('Prepare quote'), findsNothing);
+    await tester.enterText(find.byKey(const Key('mfa-code')), '000000');
+    await tester.tap(find.byKey(const Key('sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('That code is not right.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('mfa-code')), '123456');
+    await tester.tap(find.byKey(const Key('sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('Prepare quote'), findsOneWidget);
+  });
+
   testWidgets('sign-in checks the form, explains a wrong password, then shows the tasks', (tester) async {
     final h = Harness();
     h.server.addTask('Prepare quote');
