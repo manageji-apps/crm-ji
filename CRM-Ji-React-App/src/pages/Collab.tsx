@@ -129,31 +129,5 @@ export function Reports() {
   );
 }
 
-export function Executive() {
-  const { data } = useQuery({ queryKey: ['executive'], queryFn: () => api('/analytics/dashboards/executive') });
-  if (!data) return <Card loading />;
-  const o = data.opportunities;
-  const bar = (rows: any[], label: string, val: string, fmt = (v: any) => String(v)) => {
-    const m = Math.max(1, ...rows.map((r) => Number(r[val])));
-    return rows.map((r) => <div key={r[label]} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}><span style={{ width: 140 }}>{r[label]}</span><div style={{ background: '#1677ff', height: 10, width: `${Math.round((Number(r[val]) / m) * 180)}px` }} /><span>{fmt(r[val])}</span></div>);
-  };
-  return (
-    <>
-      <div className="page-head"><h2>Executive dashboard</h2></div>
-      <Row gutter={[16, 16]}>
-        <Col xs={12} md={6}><Card><Statistic title="Pipeline value" value={money(o.pipelineValue)} /></Card></Col>
-        <Col xs={12} md={6}><Card><Statistic title="Weighted pipeline" value={money(o.weightedPipeline)} /></Card></Col>
-        <Col xs={12} md={6}><Card><Statistic title="Win rate" value={`${o.winRatePct}%`} /><small>{o.won} won · {o.lost} lost</small></Card></Col>
-        <Col xs={12} md={6}><Card><Statistic title="Average deal / cycle" value={money(o.avgDealSize)} /><small>{Math.round(o.avgCycleDays)} days · {o.neglected} neglected</small></Card></Col>
-        <Col xs={24} md={12}><Card title="Funnel (default pipeline)">{bar(data.funnel, 'stage', 'deals')}</Card></Col>
-        <Col xs={24} md={12}><Card title="Forecast by month (weighted)">{data.forecastByMonth.length ? bar(data.forecastByMonth, 'month', 'weighted', money) : <Empty />}</Card></Col>
-        <Col xs={24} md={12}><Card title="Lead sources">{data.leadSources.length ? <Table size="small" pagination={false} rowKey="source" dataSource={data.leadSources} columns={[{ title: 'Source', dataIndex: 'source' }, { title: 'Leads', dataIndex: 'leads' }, { title: 'Converted', dataIndex: 'converted' }, { title: 'Conv. %', dataIndex: 'conversionPct' }]} /> : <Empty />}</Card></Col>
-        <Col xs={24} md={12}><Card title="Lead ageing">{bar(data.leadAgeing, 'bucket', 'leads')}</Card></Col>
-        <Col xs={24} md={12}><Card title="Won by salesperson">{data.salesByOwner.length ? bar(data.salesByOwner, 'owner', 'value', money) : <Empty />}</Card></Col>
-        {data.recurringRevenue && <Col xs={24} md={12}><Card title="Recurring revenue">{data.recurringRevenue.map((r: any) => <div key={r.currency}>{r.currency}: MRR {money(r.mrr, r.currency)} · ARR {money(r.arr, r.currency)}</div>)}{!data.recurringRevenue.length && <Empty />}</Card></Col>}
-        {data.contracts && <Col xs={24} md={12}><Card title="Contracts"><Space size="large"><Statistic title="Active" value={data.contracts.active} /><Statistic title="Expiring ≤60d" value={data.contracts.expiring60d} /><Statistic title="In review" value={data.contracts.inReview} /></Space></Card></Col>}
-      </Row>
-    </>
-  );
-}
+export { Executive } from './Executive';
 export { d };

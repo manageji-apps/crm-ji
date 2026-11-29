@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { faChartPie, faFaceSmile, faFlag, faHourglassHalf, faInbox, faStopwatch, faTriangleExclamation, faUserSlash } from '@fortawesome/free-solid-svg-icons';
+import { Donut, HBars, Kpi, Panel } from '../components/Viz';
 import { App, Button, Card, Checkbox, Col, Descriptions, Drawer, Empty, Form, Input, Modal, Rate, Row, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Timeline, Typography, Upload } from 'antd';
 import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -219,14 +221,20 @@ export default function Tickets() {
         </Space>
       </div>
       {d && (
-        <Row gutter={12} style={{ marginBottom: 12 }}>
-          <Col xs={12} md={4}><Card size="small"><Statistic title="Open" value={d.open} /></Card></Col>
-          <Col xs={12} md={4}><Card size="small"><Statistic title="Unassigned" value={d.unassigned} /></Card></Col>
-          <Col xs={12} md={4}><Card size="small"><Statistic title="At risk" value={d.atRisk} valueStyle={d.atRisk ? { color: '#d46b08' } : undefined} /></Card></Col>
-          <Col xs={12} md={4}><Card size="small"><Statistic title="Breached" value={d.breached} valueStyle={d.breached ? { color: '#cf1322' } : undefined} /></Card></Col>
-          <Col xs={12} md={4}><Card size="small"><Statistic title="Avg first reply (30d)" value={d.avgFirstResponseMin ?? '—'} suffix={d.avgFirstResponseMin != null ? 'min' : ''} /></Card></Col>
-          <Col xs={12} md={4}><Card size="small"><Statistic title="Satisfaction" value={d.satisfaction?.average ?? '—'} suffix={d.satisfaction?.average != null ? '/ 5' : ''} /></Card></Col>
-        </Row>
+        <>
+          <div className="kpi-grid">
+            <Kpi icon={faInbox} tone="blue" title="Open" value={d.open} sub={`${d.resolved30d ?? 0} resolved in 30d`} />
+            <Kpi icon={faUserSlash} tone="orange" title="Unassigned" value={d.unassigned} />
+            <Kpi icon={faHourglassHalf} tone={d.atRisk ? 'gold' : 'teal'} title="At risk" value={d.atRisk} />
+            <Kpi icon={faTriangleExclamation} tone={d.breached ? 'red' : 'green'} title="Breached" value={d.breached} />
+            <Kpi icon={faStopwatch} tone="purple" title="Avg first reply (30d)" value={d.avgFirstResponseMin != null ? `${d.avgFirstResponseMin} min` : '—'} />
+            <Kpi icon={faFaceSmile} tone="green" title="Satisfaction" value={d.satisfaction?.average != null ? `${d.satisfaction.average} / 5` : '—'} sub={`${d.satisfaction?.responses ?? 0} responses`} />
+          </div>
+          <Row gutter={16} style={{ marginBottom: 16 }}>
+            <Col xs={24} md={12}><Panel icon={faChartPie} title="Tickets by status"><Donut data={(d.byStatus ?? []).map((r: any) => ({ label: r.status, value: Number(r.count) }))} /></Panel></Col>
+            <Col xs={24} md={12}><Panel icon={faFlag} title="Open tickets by priority"><HBars color="#f47230" data={(d.byPriority ?? []).map((r: any) => ({ label: r.priority, value: Number(r.count) }))} /></Panel></Col>
+          </Row>
+        </>
       )}
       <Segmented style={{ marginBottom: 12 }} value={view} onChange={(v) => { setView(String(v)); setPage(0); }}
         options={[{ value: 'open', label: 'Open' }, { value: 'mine', label: 'Mine' }, { value: 'unassigned', label: 'Unassigned' }, { value: 'risk', label: 'At risk' }, { value: 'breached', label: 'Breached' }, { value: 'all', label: 'All' }]} />

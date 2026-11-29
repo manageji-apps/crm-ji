@@ -143,7 +143,7 @@ test('manager sees the support numbers and configures hours; an agent cannot cha
 
   await signIn(page, manager);
   await page.getByRole('menuitem', { name: 'Support tickets' }).click();
-  await expect(page.locator('.ant-statistic').filter({ hasText: 'Unassigned' }).locator('.ant-statistic-content-value')).toHaveText('1');
+  await expect(page.locator('.kpi').filter({ hasText: 'Unassigned' }).locator('.kpi-value')).toHaveText('1');
   await page.getByText('Unassigned', { exact: true }).first().click();
   await expect(page.getByRole('row', { name: /Invoice question/ })).toBeVisible();
 

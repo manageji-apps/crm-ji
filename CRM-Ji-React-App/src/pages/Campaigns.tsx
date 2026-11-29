@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { faBullhorn, faChartPie, faCircleCheck, faFilter, faSackDollar, faTrophy, faUserPlus, faWallet } from '@fortawesome/free-solid-svg-icons';
+import { Funnel, HBars, Kpi, Panel } from '../components/Viz';
 import { Alert, App, Button, Card, Col, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, Page, qs, useAuth } from '../api';
@@ -233,10 +235,20 @@ export default function Campaigns() {
         { key: 'c', label: 'Campaigns', children: (
           <>
             {t && (
-              <Row gutter={12} style={{ marginBottom: 12 }}>
-                {[['Active campaigns', t.active], ['Leads captured', t.leads], ['Qualified', t.qualified], ['Deals won', t.wonCount], ['Won value', money(t.wonAmount)], ['Spent', money(t.spent)]].map(([k, v]) => (
-                  <Col key={k as string} xs={12} md={4}><Card size="small"><Statistic title={k as string} value={v as any} valueStyle={{ fontSize: 20 }} /></Card></Col>))}
-              </Row>
+              <>
+                <div className="kpi-grid">
+                  <Kpi icon={faBullhorn} tone="blue" title="Active campaigns" value={t.active} />
+                  <Kpi icon={faUserPlus} tone="teal" title="Leads captured" value={t.leads} />
+                  <Kpi icon={faCircleCheck} tone="purple" title="Qualified" value={t.qualified} />
+                  <Kpi icon={faTrophy} tone="green" title="Deals won" value={t.wonCount} />
+                  <Kpi icon={faSackDollar} tone="gold" title="Won value" value={money(t.wonAmount)} />
+                  <Kpi icon={faWallet} tone="orange" title="Spent" value={money(t.spent)} />
+                </div>
+                <Row gutter={16} style={{ marginBottom: 16 }}>
+                  <Col xs={24} md={12}><Panel icon={faFilter} title="Campaign funnel"><Funnel data={[{ label: 'Members', value: Number(t.members) }, { label: 'Sent', value: Number(t.sent) }, { label: 'Responded', value: Number(t.responded) }, { label: 'Leads', value: Number(t.leads) }, { label: 'Qualified', value: Number(t.qualified) }, { label: 'Won', value: Number(t.wonCount) }].filter((x) => x.value > 0)} /></Panel></Col>
+                  <Col xs={24} md={12}><Panel icon={faChartPie} title="Leads by campaign"><HBars color="#6a4ce2" data={(dash.data?.campaigns ?? []).slice(0, 8).map((c: any) => ({ label: c.name, value: Number(c.leadCount ?? c.leads ?? 0) }))} /></Panel></Col>
+                </Row>
+              </>
             )}
             <ResourcePage resource="campaigns" title="Campaigns" perm="campaign" defaultSort="-createdAt" onRowOpen={(r) => setOpen(r.id)}
               filters={[{ name: 'status', label: 'Status', type: 'select', options: opts('DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED') }, { name: 'channel', label: 'Channel', type: 'select', options: opts('EMAIL', 'SOCIAL', 'EVENT', 'WEBINAR', 'ADS', 'OTHER') }]}

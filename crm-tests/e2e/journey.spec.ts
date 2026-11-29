@@ -81,7 +81,7 @@ test('register, capture a lead, qualify, convert, work the deal on the board, se
   await expect(page.locator('.kanban-col', { hasText: 'Proposal' }).locator('.kanban-card', { hasText: company })).toBeVisible();
 
   // --- dashboard reflects the open deal, global search finds the account
-  await page.getByRole('menuitem', { name: /^dashboard Dashboard$/ }).click();
+  await page.getByRole('menuitem', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByText('Open pipeline')).toBeVisible();
   await expect(page.getByText('₹2,50,000').first()).toBeVisible();
   await page.locator('.ant-layout-header').getByRole('combobox').click();

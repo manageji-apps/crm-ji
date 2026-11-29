@@ -3,6 +3,9 @@ import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react
 import { Avatar, Dropdown, Layout, Menu, Result, Select, Spin, Typography } from 'antd';
 import { ApiOutlined, BarChartOutlined, CalendarOutlined, CarOutlined, CommentOutlined, EnvironmentOutlined, FileDoneOutlined, FileProtectOutlined, ProfileOutlined, RetweetOutlined, ThunderboltOutlined, ToolOutlined, ShareAltOutlined, ApartmentOutlined, AuditOutlined, BankOutlined, CheckSquareOutlined, ContactsOutlined, DashboardOutlined, FileOutlined, FunnelPlotOutlined, CustomerServiceOutlined, FileTextOutlined, NotificationOutlined, RobotOutlined, SafetyCertificateOutlined, ShoppingOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faAddressBook, faBuilding, faBullhorn, faCalendarDays, faCar, faChartPie, faCircleCheck, faCommentDots, faComments, faFileContract, faFileInvoiceDollar, faFileLines, faFilePen, faFolderOpen, faFunnelDollar, faGauge, faGear, faHandshake, faHeadset, faLandmarkFlag, faListCheck, faLock, faMagnifyingGlassChart, faPlug, faRepeat, faRobot, faScroll, faSitemap, faSliders, faTags, faBoxesStacked, faBullseye, faShieldHalved, faUserGroup, faUserShield, faBoltLightning, faCartShopping, faMapLocationDot, faHandHoldingDollar, faCrown } from '@fortawesome/free-solid-svg-icons';
+import type { IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { api, useAuth } from './api';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -62,6 +65,16 @@ const NAV: { key: string; label: string; icon: ReactNode; perm?: string }[] = [
   { key: '/audit', label: 'Audit trail', icon: <AuditOutlined />, perm: 'audit.read' },
 ];
 
+const FA: Record<string, IconDefinition> = {
+  '/': faGauge, '/leads': faFunnelDollar, '/accounts': faBuilding, '/contacts': faAddressBook, '/opportunities': faHandshake, '/quotations': faFileInvoiceDollar,
+  '/orders': faCartShopping, '/contracts': faFileContract, '/subscriptions': faRepeat, '/partners': faSitemap, '/territories': faMapLocationDot, '/targets': faBullseye,
+  '/approvals': faCircleCheck, '/products': faBoxesStacked, '/tickets': faHeadset, '/campaigns': faBullhorn, '/calendar': faCalendarDays, '/visits': faCar,
+  '/messages': faCommentDots, '/integrations': faPlug, '/chat': faComments, '/reports': faChartPie, '/templates': faFilePen, '/automation': faBoltLightning,
+  '/custom-fields': faSliders, '/executive': faCrown, '/assistant': faRobot, '/tasks': faListCheck, '/documents': faFolderOpen, '/users': faUserGroup,
+  '/security': faShieldHalved, '/settings': faGear, '/audit': faScroll,
+};
+const ico = (k: string) => <FontAwesomeIcon icon={FA[k] ?? faFileLines} className="menu-ico" />;
+
 function GlobalSearch() {
   const [q, setQ] = useState('');
   const nav = useNavigate();
@@ -82,7 +95,7 @@ function Shell() {
   const { me, can, signOut } = useAuth();
   const loc = useLocation();
   const nav = useNavigate();
-  const items = NAV.filter((n) => !n.perm || can(n.perm)).map(({ key, label, icon }) => ({ key, label, icon }));
+  const items = NAV.filter((n) => !n.perm || can(n.perm)).map(({ key, label }) => ({ key, label, icon: ico(key) }));
   const active = items.find((i) => i.key !== '/' && loc.pathname.startsWith(i.key))?.key ?? '/';
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -92,6 +105,7 @@ function Shell() {
       </Layout.Sider>
       <Layout>
         <Layout.Header style={{ background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px' }}>
+          <span className="head-title"><span className="chip">{ico(active)}</span>{items.find((i) => i.key === active)?.label}</span>
           <GlobalSearch />
           <span><NotificationBell /></span>
           <Dropdown menu={{ items: [{ key: 'out', label: 'Sign out', onClick: signOut }] }}>
